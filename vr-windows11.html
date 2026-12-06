@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR Windows 11 (hand + face tracking)</title>
+<style>
+*{box-sizing:border-box;user-select:none}
+html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+#stage{position:fixed;inset:0;perspective:1100px;display:flex;align-items:center;justify-content:center}
+#desk{width:1280px;height:720px;position:relative;flex:none;transform-style:preserve-3d;border-radius:14px;overflow:hidden;box-shadow:0 40px 120px #000a;
+background:radial-gradient(circle at 30% 20%,#4aa8ff 0,#1b4fd8 35%,#0b1a5a 70%,#050a2a)}
+#desk.light{background:radial-gradient(circle at 70% 30%,#ffd1e8,#8fb7ff 50%,#4a63d9)}
+.icon{position:absolute;width:84px;text-align:center;font-size:12px;padding:8px 4px;border-radius:6px;text-shadow:0 1px 3px #000}
+.icon:hover,.hov{background:#fff3}
+.icon i{display:block;font-style:normal;font-size:38px;margin-bottom:4px}
+#tb{position:absolute;left:0;right:0;bottom:0;height:52px;background:#161a24d9;backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:center;gap:6px;z-index:9999;border-top:1px solid #fff2}
+#tb .b{width:44px;height:40px;display:flex;align-items:center;justify-content:center;font-size:22px;border-radius:6px}
+#tb .b:hover,.hov{background:#fff2}
+#clock{position:absolute;right:16px;font-size:12px;text-align:right;line-height:1.3}
+#start{position:absolute;left:50%;bottom:62px;width:480px;margin-left:-240px;height:470px;background:#1c2130ee;backdrop-filter:blur(24px);border-radius:12px;padding:20px;z-index:9998;display:none;border:1px solid #fff2}
+#start.on{display:block}
+#start .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+#start .g div{text-align:center;padding:12px 4px;border-radius:8px;font-size:12px}
+#start .g div i{display:block;font-style:normal;font-size:32px}
+#start .g div:hover,.hov{background:#fff2}
+.win{position:absolute;background:#1f2433;border-radius:10px;box-shadow:0 14px 50px #000a;border:1px solid #fff2;display:flex;flex-direction:column;overflow:hidden}
+.light .win{background:#f3f4f8;color:#111}
+.tb{height:36px;background:#0004;display:flex;align-items:center;padding-left:12px;font-size:13px;cursor:move}
+.tb span{flex:1}.tb button{width:46px;height:36px;border:0;background:none;color:inherit;font-size:14px}
+.tb button:hover,.hov{background:#e81123}
+.body{flex:1;padding:10px;overflow:auto;position:relative}
+button.k,button.c{border:0;border-radius:6px;background:#fff2;color:inherit;font-size:16px;padding:0;height:36px}
+button.k:hover,button.c:hover,.hov{background:#4a8dff}
+#ov{position:fixed;inset:0;pointer-events:none;z-index:99999}
+#gate{position:fixed;inset:0;background:#05070df0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+#gate button{font-size:18px;padding:14px 26px;border-radius:10px;border:0;background:#4a8dff;color:#fff}
+#gate button.s{background:#fff2}
+#st{position:fixed;left:10px;top:8px;font-size:12px;opacity:.7;z-index:100001}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="stage"><div id="desk"></div></div>
+<canvas id="ov"></canvas><video id="v" playsinline muted></video><div id="st"></div>
+<div id="gate"><h1 style="margin:0">VR Windows 11</h1>
+<p style="max-width:480px;opacity:.85">Allow the camera so I can track your hands and face. Move your head to look around. Pinch (thumb + index) or push your fingertip toward the screen to press. Pinch and hold on a title bar to drag a window.</p>
+<button id="go">Use camera</button><button class="s" id="mouse">Use mouse instead</button><div id="err" style="color:#ff8a8a"></div></div>
+<script type="module">
+const $=s=>document.querySelector(s),desk=$('#desk'),ov=$('#ov'),ctx=ov.getContext('2d'),st=$('#st');
+let S=1,hx=0,hy=0,thx=0,thy=0,zTop=10;
+function fit(){S=Math.min(innerWidth/1280,innerHeight/720)*.94;ov.width=innerWidth;ov.height=innerHeight}
+addEventListener('resize',fit);fit();
+function render(){hx+=(thx-hx)*.15;hy+=(thy-hy)*.15;
+desk.style.transform=`scale(${S}) translate(${hx*-45}px,${hy*-25}px) rotateY(${hx*11}deg) rotateX(${hy*-8}deg)`;requestAnimationFrame(render)}render();
+// ---- desktop ----
+const APPS={Notepad:['📝',notepad],Calculator:['🧮',calc],Paint:['🎨',paint],Settings:['⚙️',settings],Explorer:['📁',explorer],Browser:['🌐',browser],Clock:['⏰',clockApp],Camera:['📷',cam]};
+let n=0;for(const k in APPS){const d=document.createElement('div');d.className='icon';d.style.left=(16+Math.floor(n/6)*96)+'px';d.style.top=(14+(n%6)*100)+'px';d.innerHTML=`<i>${APPS[k][0]}</i>${k}`;d.onclick=()=>openApp(k);desk.append(d);n++}
+const tb=document.createElement('div');tb.id='tb';tb.innerHTML=`<div class="b" id="sb">🪟</div>`+Object.keys(APPS).slice(0,5).map(k=>`<div class="b" data-a="${k}">${APPS[k][0]}</div>`).join('')+`<div id="clock"></div>`;desk.append(tb);
+tb.onclick=e=>{const a=e.target.dataset.a;if(a)openApp(a)};
+const start=document.createElement('div');start.id='start';start.innerHTML=`<b>Pinned</b><div class="g">${Object.keys(APPS).map(k=>`<div data-a="${k}"><i>${APPS[k][0]}</i>${k}</div>`).join('')}</div><div style="position:absolute;bottom:16px;left:20px;right:20px;display:flex;justify-content:space-between;font-size:13px"><span>👤 Player</span><span id="pw" style="padding:6px 10px;border-radius:6px;background:#fff2">⏻ Restart</span></div>`;desk.append(start);
+$('#sb').onclick=()=>start.classList.toggle('on');
+start.onclick=e=>{const a=e.target.closest('[data-a]');if(a){openApp(a.dataset.a);start.classList.remove('on')}if(e.target.id==='pw')location.reload()};
+setInterval(()=>{const d=new Date();$('#clock').innerHTML=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'<br>'+d.toLocaleDateString()},1000);
+function openApp(name,w=460,h=380){const win=document.createElement('div');win.className='win';win.style.cssText=`left:${160+Math.random()*260}px;top:${40+Math.random()*80}px;width:${w}px;height:${h}px;z-index:${++zTop}`;
+win.innerHTML=`<div class="tb"><span>${APPS[name][0]} ${name}</span><button data-x="min">—</button><button data-x="max">▢</button><button data-x="x">✕</button></div><div class="body"></div>`;
+desk.append(win);win.onclick=e=>{win.style.zIndex=++zTop;const x=e.target.dataset.x;if(x==='x'){win._cl&&win._cl();win.remove()}if(x==='min')win.style.display='none';if(x==='max'){const m=win._m=!win._m;Object.assign(win.style,m?{left:0,top:0,width:'1280px',height:'668px'}:{left:'200px',top:'60px',width:w+'px',height:h+'px'})}};
+win.addEventListener('pointerdown',()=>win.style.zIndex=++zTop);
+APPS[name][1](win.querySelector('.body'),win)}
+// apps
+function notepad(b){b.innerHTML=`<textarea readonly style="width:100%;height:120px;background:#0003;color:inherit;border:1px solid #fff3;border-radius:6px;padding:8px;font-size:15px"></textarea><div class="kb" style="display:grid;gap:4px;margin-top:8px"></div>`;
+const t=b.querySelector('textarea'),kb=b.querySelector('.kb');['qwertyuiop','asdfghjkl','zxcvbnm'].forEach(r=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:4px;justify-content:center';[...r].forEach(c=>{const k=document.createElement('button');k.className='k';k.style.width='36px';k.textContent=c;k.onclick=()=>t.value+=c;row.append(k)});kb.append(row)});
+const r=document.createElement('div');r.style.cssText='display:flex;gap:4px';[['Space',' ',5],['⌫','b',1],['↵','\n',1]].forEach(([l,v,f])=>{const k=document.createElement('button');k.className='k';k.style.flex=f;k.textContent=l;k.onclick=()=>v==='b'?t.value=t.value.slice(0,-1):t.value+=v;r.append(k)});kb.append(r)}
+function calc(b){let e='';b.innerHTML=`<div id="d" style="background:#0004;border-radius:6px;padding:14px;font-size:28px;text-align:right;height:62px;overflow:hidden">0</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px"></div>`;const d=b.querySelector('#d'),g=b.querySelector('div+div');
+['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='].forEach(c=>{const k=document.createElement('button');k.className='c';k.style.height='46px';k.textContent=c;k.onclick=()=>{if(c==='C')e='';else if(c==='⌫')e=e.slice(0,-1);else if(c==='='){try{e=String(Function('"use strict";return('+e.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100')+')')());}catch{e='Error'}}else if(c==='±')e=e.startsWith('-')?e.slice(1):'-'+e;else e+=c;d.textContent=e||'0'};g.append(k)})}
+function paint(b,w){b.style.padding=0;b.innerHTML=`<canvas class="pc" width="440" height="300" style="background:#fff;display:block;width:100%"></canvas><div style="display:flex;gap:6px;padding:6px">${['#111','#e53935','#1e88e5','#43a047','#fdd835'].map(c=>`<button class="c" data-c="${c}" style="width:34px;background:${c}"></button>`).join('')}<button class="c" data-c="clr" style="padding:0 10px">Clear</button></div>`;
+const c=b.querySelector('canvas'),x=c.getContext('2d');x.lineWidth=4;x.lineCap='round';x.strokeStyle='#111';c.pen=(px,py,down)=>{const r=c.getBoundingClientRect(),X=(px-r.left)/r.width*c.width,Y=(py-r.top)/r.height*c.height;if(down){x.lineTo(X,Y);x.stroke()}x.beginPath();x.moveTo(X,Y)};
+b.onclick=e=>{const v=e.target.dataset.c;if(v==='clr')x.clearRect(0,0,c.width,c.height);else if(v)x.strokeStyle=v}}
+function settings(b){b.innerHTML=`<h3 style="margin-top:0">System</h3><div style="display:flex;flex-direction:column;gap:10px"><button class="c" id="th" style="height:46px">Toggle light / dark mode</button><button class="c" id="br" style="height:46px">Parallax strength: normal</button><div style="opacity:.7;font-size:13px">Windows 11 VR · Hand + face tracking</div></div>`;
+b.querySelector('#th').onclick=()=>desk.classList.toggle('light');let m=1;b.querySelector('#br').onclick=e=>{m=(m+1)%3;PAR=[.4,1,1.8][m];e.target.textContent='Parallax strength: '+['low','normal','high'][m]}}
+function explorer(b){const f=['Documents','Pictures','Music','Downloads','Videos','Desktop'];b.innerHTML=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${f.map(x=>`<div class="c" style="padding:16px;text-align:center;background:#fff2;border-radius:8px"><div style="font-size:34px">📁</div>${x}</div>`).join('')}</div>`;b.querySelectorAll('.c').forEach(e=>e.onclick=()=>e.firstChild.textContent=e.firstChild.textContent==='📁'?'📂':'📁')}
+function browser(b){b.innerHTML=`<div style="background:#0004;border-radius:20px;padding:6px 14px;font-size:13px">🔒 https://vr.fake/home</div><div style="text-align:center;padding:40px 10px"><div style="font-size:54px">🌐</div><h2>Welcome to Edge VR</h2><p style="opacity:.7">Pretend internet. Pinch the buttons.</p><button class="c" style="padding:0 20px" onclick="this.textContent='Searching... nothing found 😄'">Search</button></div>`}
+function clockApp(b,w){const t=document.createElement('div');t.style.cssText='font-size:56px;text-align:center;margin-top:60px';b.append(t);const i=setInterval(()=>t.textContent=new Date().toLocaleTimeString(),500);w._cl=()=>clearInterval(i)}
+function cam(b,w){b.style.padding=0;b.innerHTML='<canvas style="width:100%;height:100%;background:#000"></canvas>';const c=b.querySelector('canvas'),x=c.getContext('2d');let on=true;w._cl=()=>on=false;(function f(){if(!on)return;if(V.videoWidth){c.width=V.videoWidth;c.height=V.videoHeight;x.translate(c.width,0);x.scale(-1,1);x.drawImage(V,0,0);x.setTransform(1,0,0,1,0,0)}requestAnimationFrame(f)})()}
+let PAR=1;
+// ---- input ----
+const cur={x:innerWidth/2,y:innerHeight/2,down:false,tgt:null,drag:null,last:0,base:0,hands:[]};
+let hov=null;
+function under(){ov.style.display='none';const e=document.elementFromPoint(cur.x,cur.y);ov.style.display='';return e}
+function press(){const e=under();if(!e)return;const t=e.closest('button,.icon,.b,[data-a],.c,.k,#pw')||e;t.click&&t.click();return e}
+function down(fire=true){cur.down=true;const e=fire?press():under();if(!e)return;const c=e.closest('canvas.pc');if(c){cur.drag={c};c.pen(cur.x,cur.y,false);return}
+const tbar=e.closest('.tb');if(tbar&&!e.dataset.x){const w=tbar.parentElement;w.style.zIndex=++zTop;cur.drag={w,x:cur.x,y:cur.y,l:w.offsetLeft,t:w.offsetTop}}}
+function up(){cur.down=false;cur.drag=null}
+function move(){const d=cur.drag;if(d){if(d.c)d.c.pen(cur.x,cur.y,true);else{d.w.style.left=d.l+(cur.x-d.x)/S+'px';d.w.style.top=d.t+(cur.y-d.y)/S+'px'}}
+const e=under(),h=e&&e.closest('button,.icon,.b,[data-a],.c');if(h!==hov){hov&&hov.classList.remove('hov');hov=h;hov&&hov.classList.add('hov')}}
+$('#mouse').onclick=()=>{$('#gate').remove();st.textContent='Mouse mode';
+addEventListener('mousemove',e=>{cur.x=e.clientX;cur.y=e.clientY;thx=(e.clientX/innerWidth-.5)*2*PAR;thy=(e.clientY/innerHeight-.5)*2*PAR;move();draw([])});
+addEventListener('mousedown',()=>down(false));addEventListener('mouseup',up)};
+const V=$('#v');
+function draw(hands){ctx.clearRect(0,0,ov.width,ov.height);const C=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+for(const h of hands){const P=h.map(p=>[(1-p.x)*ov.width,p.y*ov.height]);ctx.strokeStyle='#7fe3ffcc';ctx.lineWidth=5;ctx.lineCap='round';ctx.shadowColor='#00c8ff';ctx.shadowBlur=14;
+C.forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(...P[a]);ctx.lineTo(...P[b]);ctx.stroke()});ctx.fillStyle='#fff';P.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],4,0,7);ctx.fill()})}
+ctx.shadowBlur=0;ctx.beginPath();ctx.arc(cur.x,cur.y,cur.down?7:13,0,7);ctx.strokeStyle=cur.down?'#ff5;':'#fff';ctx.strokeStyle=cur.down?'#ffd400':'#ffffff';ctx.lineWidth=3;ctx.stroke()}
+$('#go').onclick=async()=>{const er=$('#err');const say=m=>er.textContent=m;
+try{
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera API unavailable. Open this file in Chrome/Edge directly (not inside a preview/iframe), or via http://localhost.');
+say('Asking for camera...');
+V.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+await V.play();
+if(!V.videoWidth)await new Promise(r=>V.onloadeddata=r);
+say('Camera on. Loading hand/face models (needs internet, ~10s)...');
+const T=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+const fs=await T.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+const M='https://storage.googleapis.com/mediapipe-models/';
+async function mk(C,path,extra){for(const delegate of['GPU','CPU']){try{return await C.createFromOptions(fs,{baseOptions:{modelAssetPath:M+path,delegate},runningMode:'VIDEO',...extra})}catch(e){console.warn(delegate,e)}}throw new Error('Model failed to load: '+path)}
+const hand=await mk(T.HandLandmarker,'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',{numHands:2});
+let face=null;try{face=await mk(T.FaceLandmarker,'face_landmarker/face_landmarker/float16/1/face_landmarker.task',{numFaces:1})}catch(e){console.warn('face off',e)}
+$('#gate').remove();st.textContent=face?'Hands + face tracking on':'Hands on (face model failed)';
+const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let lt=-1,pinch=false,base=0,lastTs=0;
+function loop(){try{
+if(V.readyState>=2&&V.currentTime!==lt){lt=V.currentTime;let t=performance.now();if(t<=lastTs)t=lastTs+1;lastTs=t;
+if(face){const f=face.detectForVideo(V,t).faceLandmarks[0];if(f){thx=Math.max(-1,Math.min(1,(.5-f[1].x)*3.2))*PAR;thy=Math.max(-1,Math.min(1,(f[1].y-.5)*3.2))*PAR}}
+const hs=hand.detectForVideo(V,t+1).landmarks;lastTs=t+1;
+if(hs.length){const h=hs[0],tip=h[8],sc=D(h[0],h[9]);const tx=(1-tip.x)*innerWidth,ty=tip.y*innerHeight;cur.x+=(tx-cur.x)*.5;cur.y+=(ty-cur.y)*.5;
+const p=D(h[4],h[8])/sc<.3;if(p&&!pinch)down();if(!p&&pinch)up();pinch=p;
+base=base?base*.96+sc*.04:sc;if(sc/base>1.22&&performance.now()-cur.last>700&&!cur.down){cur.last=performance.now();press();base=sc}
+move()}else{if(pinch){pinch=false;up()}base=0}
+draw(hs)}}catch(e){console.error(e)}requestAnimationFrame(loop)}
+loop();
+}catch(e){console.error(e);say('Could not start: '+(e.message||e.name||e)+(e.name==='NotAllowedError'?' (camera permission was blocked: click the lock icon in the address bar and allow it).':''));}};
+</script></body></html>
